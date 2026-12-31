@@ -1,0 +1,6 @@
+{
+  "name": "DocuMind AI",
+  "description": "Enterprise document intelligence and RAG knowledge assistant with page-level citations, document comparison, summarization, and workspace analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

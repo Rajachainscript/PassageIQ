@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* PassageIQ Design Tokens */
+  --color-canvas: #FAF9FF;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F1EDFF;
+  --color-border-hairline: #E6E1F8;
+  --color-border-strong: #D4CAF6;
+
+  --color-ink: #171735;
+  --color-ink-secondary: #4A4A68;
+  --color-ink-muted: #74748C;
+
+  --color-accent: #6538E8;
+  --color-accent-hover: #4938C8;
+  --color-accent-violet: #6538E8;
+  --color-accent-soft: #F1EDFF;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: var(--color-accent);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D4CAF6;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #A99AE8;
+}
+
+/* PassageIQ soft white & light lavender flowing hero canvas */
+.passageiq-hero-canvas {
+  position: relative;
+  background:
+    radial-gradient(ellipse 62% 52% at 50% 24%, rgba(241, 237, 255, 0.92) 0%, rgba(250, 249, 255, 0) 68%),
+    radial-gradient(ellipse 52% 48% at 14% 82%, rgba(226, 234, 255, 0.72) 0%, rgba(250, 249, 255, 0) 70%),
+    radial-gradient(ellipse 52% 48% at 88% 72%, rgba(232, 224, 255, 0.72) 0%, rgba(250, 249, 255, 0) 70%),
+    linear-gradient(180deg, #FFFFFF 0%, #FAF9FF 55%, #F6F4FF 100%);
+  overflow-x: clip;
+}
+
+.passageiq-chat-canvas {
+  background:
+    radial-gradient(ellipse 55% 40% at 10% 4%, rgba(241, 237, 255, 0.75) 0%, rgba(250, 249, 255, 0) 65%),
+    radial-gradient(ellipse 55% 40% at 92% 6%, rgba(226, 232, 255, 0.58) 0%, rgba(250, 249, 255, 0) 65%),
+    linear-gradient(180deg, #FFFFFF 0%, #FAF9FF 50%, #F7F5FF 100%);
+}

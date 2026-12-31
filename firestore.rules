@@ -1,0 +1,483 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // GLOBAL HELPER FUNCTIONS
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidUrl(val) {
+      return val is string && val.size() <= 2048 && (val == '' || val.matches('^https?://.*'));
+    }
+
+    // =========================================================================
+    // DEFAULT DENY
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // USERS (Strictly Private PII)
+    // =========================================================================
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['uid', 'email', 'displayName', 'defaultWorkspaceId', 'createdAt', 'updatedAt']) &&
+          data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'defaultWorkspaceId', 'createdAt', 'updatedAt']) &&
+          data.uid == request.auth.uid &&
+          isValidString(data.email, 3, 254) &&
+          isValidString(data.displayName, 1, 120) &&
+          isValidId(data.defaultWorkspaceId) &&
+          (!('photoURL' in data) || isValidUrl(data.photoURL)) &&
+          data.createdAt is timestamp &&
+          data.updatedAt is timestamp;
+      }
+
+      allow get: if isVerified() && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified() &&
+        request.auth.uid == userId &&
+        isValidId(userId) &&
+        isValidUser(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isVerified() &&
+        request.auth.uid == userId &&
+        isValidUser(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'defaultWorkspaceId', 'email', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // WORKSPACES
+    // =========================================================================
+    match /workspaces/{workspaceId} {
+      function isValidWorkspace(data) {
+        return data.keys().hasAll(['id', 'name', 'ownerId', 'chunkSize', 'chunkOverlap', 'citationThreshold', 'createdAt', 'updatedAt']) &&
+          data.keys().hasOnly(['id', 'name', 'description', 'ownerId', 'chunkSize', 'chunkOverlap', 'citationThreshold', 'createdAt', 'updatedAt']) &&
+          data.id == workspaceId &&
+          isValidString(data.name, 1, 120) &&
+          isValidOptionalString(data, 'description', 500) &&
+          data.ownerId == request.auth.uid &&
+          isValidNumberRange(data.chunkSize, 128, 4000) &&
+          isValidNumberRange(data.chunkOverlap, 0, 1000) &&
+          isValidNumberRange(data.citationThreshold, 0, 1) &&
+          data.createdAt is timestamp &&
+          data.updatedAt is timestamp;
+      }
+
+      allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isOwner(resource.data.ownerId);
+      allow create: if isVerified() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(resource.data.ownerId) &&
+        isValidWorkspace(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.ownerId == resource.data.ownerId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'description', 'chunkSize', 'chunkOverlap', 'citationThreshold', 'updatedAt'
+        ]);
+      allow delete: if isOwner(resource.data.ownerId);
+
+      // -----------------------------------------------------------------------
+      // COLLECTIONS
+      // -----------------------------------------------------------------------
+      match /collections/{collectionId} {
+        function isValidCollection(data) {
+          return data.keys().hasAll(['id', 'name', 'ownerId', 'documentCount', 'createdAt', 'updatedAt']) &&
+            data.keys().hasOnly(['id', 'name', 'description', 'ownerId', 'documentCount', 'createdAt', 'updatedAt']) &&
+            data.id == collectionId &&
+            isValidString(data.name, 1, 100) &&
+            isValidOptionalString(data, 'description', 500) &&
+            data.ownerId == request.auth.uid &&
+            isValidNumberRange(data.documentCount, 0, 100000) &&
+            data.createdAt is timestamp &&
+            data.updatedAt is timestamp;
+        }
+
+        allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(resource.data.ownerId);
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidId(collectionId) &&
+          isValidCollection(request.resource.data) &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(resource.data.ownerId) &&
+          isValidCollection(request.resource.data) &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt == request.time &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'description', 'documentCount', 'updatedAt'
+          ]);
+        allow delete: if isOwner(resource.data.ownerId);
+      }
+
+      // -----------------------------------------------------------------------
+      // DOCUMENTS
+      // -----------------------------------------------------------------------
+      match /documents/{documentId} {
+        function isValidDocStatus(status) {
+          return status in ['uploading', 'extracting', 'cleaning', 'chunking', 'embedding', 'indexing', 'indexed', 'failed'];
+        }
+
+        function isValidDocument(data) {
+          return data.keys().hasAll(['id', 'name', 'fileType', 'sizeBytes', 'totalPages', 'chunkCount', 'status', 'ownerId', 'createdAt', 'updatedAt']) &&
+            data.keys().hasOnly(['id', 'name', 'fileType', 'sizeBytes', 'totalPages', 'chunkCount', 'status', 'errorMessage', 'folder', 'collectionIds', 'extractedPreview', 'processingMs', 'ownerId', 'stages', 'createdAt', 'updatedAt']) &&
+            data.id == documentId &&
+            isValidString(data.name, 1, 240) &&
+            data.fileType in ['pdf', 'docx', 'txt'] &&
+            isValidNumberRange(data.sizeBytes, 0, 52428800) &&
+            isValidNumberRange(data.totalPages, 0, 10000) &&
+            isValidNumberRange(data.chunkCount, 0, 50000) &&
+            isValidDocStatus(data.status) &&
+            isValidOptionalString(data, 'errorMessage', 1000) &&
+            isValidOptionalString(data, 'folder', 120) &&
+            (!('collectionIds' in data) || (data.collectionIds is list && data.collectionIds.size() <= 10)) &&
+            isValidOptionalString(data, 'extractedPreview', 4000) &&
+            (!('processingMs' in data) || isValidNumberRange(data.processingMs, 0, 3600000)) &&
+            (!('stages' in data) || (data.stages is list && data.stages.size() <= 10)) &&
+            data.ownerId == request.auth.uid &&
+            data.createdAt is timestamp &&
+            data.updatedAt is timestamp;
+        }
+
+        allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(resource.data.ownerId);
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidId(documentId) &&
+          isValidDocument(request.resource.data) &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(resource.data.ownerId) &&
+          isValidDocument(request.resource.data) &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt == request.time &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'totalPages', 'chunkCount', 'status', 'errorMessage', 'folder',
+            'collectionIds', 'extractedPreview', 'processingMs', 'stages', 'updatedAt'
+          ]);
+        allow delete: if isOwner(resource.data.ownerId);
+
+        // ---------------------------------------------------------------------
+        // DOCUMENT PAGES
+        // ---------------------------------------------------------------------
+        match /pages/{pageId} {
+          function isValidPage(data) {
+            return data.keys().hasAll(['id', 'pageNumber', 'text', 'charCount', 'ownerId', 'createdAt']) &&
+              data.keys().hasOnly(['id', 'pageNumber', 'heading', 'text', 'charCount', 'ownerId', 'createdAt']) &&
+              data.id == pageId &&
+              isValidNumberRange(data.pageNumber, 1, 10000) &&
+              isValidOptionalString(data, 'heading', 300) &&
+              isValidString(data.text, 0, 80000) &&
+              isValidNumberRange(data.charCount, 0, 80000) &&
+              data.ownerId == request.auth.uid &&
+              data.createdAt is timestamp;
+          }
+
+          allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+          allow list: if isOwner(resource.data.ownerId);
+          allow create: if isWorkspaceOwner(workspaceId) &&
+            isValidId(pageId) &&
+            isValidPage(request.resource.data) &&
+            request.resource.data.createdAt == request.time;
+          allow update: if false;
+          allow delete: if isOwner(resource.data.ownerId);
+        }
+
+        // ---------------------------------------------------------------------
+        // DOCUMENT CHUNKS (with <= 256-dim embeddings)
+        // ---------------------------------------------------------------------
+        match /chunks/{chunkId} {
+          function isValidChunk(data) {
+            return data.keys().hasAll(['id', 'documentId', 'documentName', 'pageNumber', 'chunkIndex', 'text', 'tokenEstimate', 'embedding', 'ownerId', 'createdAt']) &&
+              data.keys().hasOnly(['id', 'documentId', 'documentName', 'pageNumber', 'chunkIndex', 'heading', 'text', 'tokenEstimate', 'embedding', 'ownerId', 'createdAt']) &&
+              data.id == chunkId &&
+              data.documentId == documentId &&
+              isValidString(data.documentName, 1, 240) &&
+              isValidNumberRange(data.pageNumber, 1, 10000) &&
+              isValidNumberRange(data.chunkIndex, 0, 50000) &&
+              isValidOptionalString(data, 'heading', 300) &&
+              isValidString(data.text, 1, 4500) &&
+              isValidNumberRange(data.tokenEstimate, 1, 2000) &&
+              data.embedding is list && data.embedding.size() <= 256 &&
+              data.ownerId == request.auth.uid &&
+              data.createdAt is timestamp;
+          }
+
+          allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+          allow list: if isOwner(resource.data.ownerId);
+          allow create: if isWorkspaceOwner(workspaceId) &&
+            isValidId(chunkId) &&
+            isValidChunk(request.resource.data) &&
+            request.resource.data.createdAt == request.time;
+          allow update: if false;
+          allow delete: if isOwner(resource.data.ownerId);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // CONVERSATIONS
+      // -----------------------------------------------------------------------
+      match /conversations/{conversationId} {
+        function isValidConversation(data) {
+          return data.keys().hasAll(['id', 'title', 'messageCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+            data.keys().hasOnly(['id', 'title', 'collectionId', 'documentIds', 'messageCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+            data.id == conversationId &&
+            isValidString(data.title, 1, 200) &&
+            isValidOptionalString(data, 'collectionId', 128) &&
+            (!('documentIds' in data) || (data.documentIds is list && data.documentIds.size() <= 20)) &&
+            isValidNumberRange(data.messageCount, 0, 10000) &&
+            data.ownerId == request.auth.uid &&
+            data.createdAt is timestamp &&
+            data.updatedAt is timestamp;
+        }
+
+        allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(resource.data.ownerId);
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidId(conversationId) &&
+          isValidConversation(request.resource.data) &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(resource.data.ownerId) &&
+          isValidConversation(request.resource.data) &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt == request.time &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'collectionId', 'documentIds', 'messageCount', 'updatedAt'
+          ]);
+        allow delete: if isOwner(resource.data.ownerId);
+
+        match /messages/{messageId} {
+          function isValidMessage(data) {
+            return data.keys().hasAll(['id', 'role', 'content', 'ownerId', 'createdAt']) &&
+              data.keys().hasOnly(['id', 'role', 'content', 'citations', 'insufficientEvidence', 'feedback', 'tokensUsed', 'latencyMs', 'ownerId', 'createdAt']) &&
+              data.id == messageId &&
+              data.role in ['user', 'assistant'] &&
+              isValidString(data.content, 0, 50000) &&
+              (!('citations' in data) || (data.citations is list && data.citations.size() <= 20)) &&
+              (!('insufficientEvidence' in data) || data.insufficientEvidence is bool) &&
+              (!('feedback' in data) || data.feedback in ['', 'up', 'down']) &&
+              (!('tokensUsed' in data) || isValidNumberRange(data.tokensUsed, 0, 500000)) &&
+              (!('latencyMs' in data) || isValidNumberRange(data.latencyMs, 0, 600000)) &&
+              data.ownerId == request.auth.uid &&
+              data.createdAt is timestamp;
+          }
+
+          allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+          allow list: if isOwner(resource.data.ownerId);
+          allow create: if isWorkspaceOwner(workspaceId) &&
+            isValidId(messageId) &&
+            isValidMessage(request.resource.data) &&
+            request.resource.data.createdAt == request.time;
+          allow update: if isOwner(resource.data.ownerId) &&
+            isValidMessage(request.resource.data) &&
+            request.resource.data.id == resource.data.id &&
+            request.resource.data.role == resource.data.role &&
+            request.resource.data.ownerId == resource.data.ownerId &&
+            request.resource.data.createdAt == resource.data.createdAt &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feedback']);
+          allow delete: if isOwner(resource.data.ownerId);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // PROCESSING JOBS
+      // -----------------------------------------------------------------------
+      match /jobs/{jobId} {
+        function isValidJob(data) {
+          return data.keys().hasAll(['id', 'documentId', 'documentName', 'stage', 'queueStatus', 'progressPct', 'startedAt', 'ownerId', 'updatedAt']) &&
+            data.keys().hasOnly(['id', 'documentId', 'documentName', 'stage', 'queueStatus', 'progressPct', 'startedAt', 'completedAt', 'durationSeconds', 'errorMessage', 'ownerId', 'updatedAt']) &&
+            data.id == jobId &&
+            isValidId(data.documentId) &&
+            isValidString(data.documentName, 1, 240) &&
+            isValidString(data.stage, 1, 80) &&
+            data.queueStatus in ['queued', 'running', 'completed', 'failed'] &&
+            isValidNumberRange(data.progressPct, 0, 100) &&
+            isValidString(data.startedAt, 1, 64) &&
+            isValidOptionalString(data, 'completedAt', 64) &&
+            (!('durationSeconds' in data) || isValidNumberRange(data.durationSeconds, 0, 36000)) &&
+            isValidOptionalString(data, 'errorMessage', 1000) &&
+            data.ownerId == request.auth.uid &&
+            data.updatedAt is timestamp;
+        }
+
+        allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(resource.data.ownerId);
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidId(jobId) &&
+          isValidJob(request.resource.data) &&
+          request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(resource.data.ownerId) &&
+          isValidJob(request.resource.data) &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.documentId == resource.data.documentId &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          request.resource.data.startedAt == resource.data.startedAt &&
+          request.resource.data.updatedAt == request.time &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'stage', 'queueStatus', 'progressPct', 'completedAt', 'durationSeconds', 'errorMessage', 'updatedAt'
+          ]);
+        allow delete: if isOwner(resource.data.ownerId);
+      }
+
+      // -----------------------------------------------------------------------
+      // SUMMARIES
+      // -----------------------------------------------------------------------
+      match /summaries/{summaryId} {
+        function isValidSummary(data) {
+          return data.keys().hasAll(['id', 'documentId', 'documentName', 'mode', 'title', 'content', 'ownerId', 'createdAt']) &&
+            data.keys().hasOnly(['id', 'documentId', 'documentName', 'mode', 'title', 'content', 'keyPoints', 'citations', 'ownerId', 'createdAt']) &&
+            data.id == summaryId &&
+            isValidId(data.documentId) &&
+            isValidString(data.documentName, 1, 240) &&
+            isValidString(data.mode, 1, 60) &&
+            isValidString(data.title, 1, 200) &&
+            isValidString(data.content, 1, 50000) &&
+            (!('keyPoints' in data) || (data.keyPoints is list && data.keyPoints.size() <= 20)) &&
+            (!('citations' in data) || (data.citations is list && data.citations.size() <= 20)) &&
+            data.ownerId == request.auth.uid &&
+            data.createdAt is timestamp;
+        }
+
+        allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(resource.data.ownerId);
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidId(summaryId) &&
+          isValidSummary(request.resource.data) &&
+          request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(resource.data.ownerId);
+      }
+
+      // -----------------------------------------------------------------------
+      // COMPARISONS
+      // -----------------------------------------------------------------------
+      match /comparisons/{comparisonId} {
+        function isValidComparison(data) {
+          return data.keys().hasAll(['id', 'title', 'documentIds', 'documentNames', 'overview', 'ownerId', 'createdAt']) &&
+            data.keys().hasOnly(['id', 'title', 'documentIds', 'documentNames', 'overview', 'differences', 'similarities', 'ownerId', 'createdAt']) &&
+            data.id == comparisonId &&
+            isValidString(data.title, 1, 200) &&
+            data.documentIds is list && data.documentIds.size() >= 2 && data.documentIds.size() <= 6 &&
+            data.documentNames is list && data.documentNames.size() >= 2 && data.documentNames.size() <= 6 &&
+            isValidString(data.overview, 1, 20000) &&
+            (!('differences' in data) || (data.differences is list && data.differences.size() <= 30)) &&
+            (!('similarities' in data) || (data.similarities is list && data.similarities.size() <= 20)) &&
+            data.ownerId == request.auth.uid &&
+            data.createdAt is timestamp;
+        }
+
+        allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(resource.data.ownerId);
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidId(comparisonId) &&
+          isValidComparison(request.resource.data) &&
+          request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(resource.data.ownerId);
+      }
+
+      // -----------------------------------------------------------------------
+      // ANALYTICS EVENTS (Append-only)
+      // -----------------------------------------------------------------------
+      match /analytics_events/{eventId} {
+        function isValidEvent(data) {
+          return data.keys().hasAll(['id', 'eventType', 'tokensUsed', 'estimatedCostUsd', 'latencyMs', 'ownerId', 'createdAt']) &&
+            data.keys().hasOnly(['id', 'eventType', 'documentId', 'tokensUsed', 'estimatedCostUsd', 'latencyMs', 'citationCount', 'insufficientEvidence', 'ownerId', 'createdAt']) &&
+            data.id == eventId &&
+            data.eventType in ['query', 'upload', 'summary', 'comparison'] &&
+            isValidOptionalString(data, 'documentId', 128) &&
+            isValidNumberRange(data.tokensUsed, 0, 1000000) &&
+            isValidNumberRange(data.estimatedCostUsd, 0, 100) &&
+            isValidNumberRange(data.latencyMs, 0, 600000) &&
+            (!('citationCount' in data) || isValidNumberRange(data.citationCount, 0, 100)) &&
+            (!('insufficientEvidence' in data) || data.insufficientEvidence is bool) &&
+            data.ownerId == request.auth.uid &&
+            data.createdAt is timestamp;
+        }
+
+        allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(resource.data.ownerId);
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidId(eventId) &&
+          isValidEvent(request.resource.data) &&
+          request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // AUDIT LOGS (Append-only)
+      // -----------------------------------------------------------------------
+      match /audit_logs/{logId} {
+        function isValidAuditLog(data) {
+          return data.keys().hasAll(['id', 'actorName', 'action', 'target', 'ownerId', 'createdAt']) &&
+            data.keys().hasOnly(['id', 'actorName', 'action', 'target', 'ownerId', 'createdAt']) &&
+            data.id == logId &&
+            isValidString(data.actorName, 1, 120) &&
+            isValidString(data.action, 1, 120) &&
+            isValidString(data.target, 1, 240) &&
+            data.ownerId == request.auth.uid &&
+            data.createdAt is timestamp;
+        }
+
+        allow get: if isVerified() && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(resource.data.ownerId);
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidId(logId) &&
+          isValidAuditLog(request.resource.data) &&
+          request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

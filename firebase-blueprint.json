@@ -1,0 +1,284 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated DocuMind AI user profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "defaultWorkspaceId": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "displayName", "defaultWorkspaceId", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Isolated enterprise document workspace owned by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "chunkSize": { "type": "number" },
+        "chunkOverlap": { "type": "number" },
+        "citationThreshold": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "ownerId", "chunkSize", "chunkOverlap", "citationThreshold", "createdAt", "updatedAt"]
+    },
+    "Collection": {
+      "title": "Collection",
+      "description": "Logical folder/collection grouping documents in a workspace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "documentCount": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "ownerId", "documentCount", "createdAt", "updatedAt"]
+    },
+    "Document": {
+      "title": "Document",
+      "description": "Compact metadata for an uploaded PDF, DOCX, or TXT document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "fileType": { "type": "string" },
+        "sizeBytes": { "type": "number" },
+        "totalPages": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "status": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "folder": { "type": "string" },
+        "collectionIds": { "type": "array", "items": { "type": "string" } },
+        "extractedPreview": { "type": "string" },
+        "processingMs": { "type": "number" },
+        "ownerId": { "type": "string" },
+        "stages": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "fileType", "sizeBytes", "totalPages", "chunkCount", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "DocumentPage": {
+      "title": "DocumentPage",
+      "description": "Extracted text for a single page of a document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "pageNumber": { "type": "number" },
+        "heading": { "type": "string" },
+        "text": { "type": "string" },
+        "charCount": { "type": "number" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "pageNumber", "text", "charCount", "ownerId", "createdAt"]
+    },
+    "DocumentChunk": {
+      "title": "DocumentChunk",
+      "description": "Indexed text chunk with embedding vector for hybrid RAG retrieval.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "documentId": { "type": "string" },
+        "documentName": { "type": "string" },
+        "pageNumber": { "type": "number" },
+        "chunkIndex": { "type": "number" },
+        "heading": { "type": "string" },
+        "text": { "type": "string" },
+        "tokenEstimate": { "type": "number" },
+        "embedding": { "type": "array", "items": { "type": "number" } },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "documentId", "documentName", "pageNumber", "chunkIndex", "text", "tokenEstimate", "embedding", "ownerId", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Persistent AI assistant chat session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "collectionId": { "type": "string" },
+        "documentIds": { "type": "array", "items": { "type": "string" } },
+        "messageCount": { "type": "number" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "messageCount", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a conversation with verified page-level citations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "role": { "type": "string" },
+        "content": { "type": "string" },
+        "citations": { "type": "array", "items": { "type": "object" } },
+        "insufficientEvidence": { "type": "boolean" },
+        "feedback": { "type": "string" },
+        "tokensUsed": { "type": "number" },
+        "latencyMs": { "type": "number" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "role", "content", "ownerId", "createdAt"]
+    },
+    "ProcessingJob": {
+      "title": "ProcessingJob",
+      "description": "Real-time document ingestion pipeline job status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "documentId": { "type": "string" },
+        "documentName": { "type": "string" },
+        "stage": { "type": "string" },
+        "queueStatus": { "type": "string" },
+        "progressPct": { "type": "number" },
+        "startedAt": { "type": "string" },
+        "completedAt": { "type": "string" },
+        "durationSeconds": { "type": "number" },
+        "errorMessage": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "documentId", "documentName", "stage", "queueStatus", "progressPct", "startedAt", "ownerId", "updatedAt"]
+    },
+    "Summary": {
+      "title": "Summary",
+      "description": "Saved AI-generated document summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "documentId": { "type": "string" },
+        "documentName": { "type": "string" },
+        "mode": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "keyPoints": { "type": "array", "items": { "type": "string" } },
+        "citations": { "type": "array", "items": { "type": "object" } },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "documentId", "documentName", "mode", "title", "content", "ownerId", "createdAt"]
+    },
+    "Comparison": {
+      "title": "Comparison",
+      "description": "Saved AI comparison across multiple documents.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "documentIds": { "type": "array", "items": { "type": "string" } },
+        "documentNames": { "type": "array", "items": { "type": "string" } },
+        "overview": { "type": "string" },
+        "differences": { "type": "array", "items": { "type": "object" } },
+        "similarities": { "type": "array", "items": { "type": "string" } },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "title", "documentIds", "documentNames", "overview", "ownerId", "createdAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Real usage metric recorded on queries, uploads, summaries, and comparisons.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "eventType": { "type": "string" },
+        "documentId": { "type": "string" },
+        "tokensUsed": { "type": "number" },
+        "estimatedCostUsd": { "type": "number" },
+        "latencyMs": { "type": "number" },
+        "citationCount": { "type": "number" },
+        "insufficientEvidence": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "eventType", "tokensUsed", "estimatedCostUsd", "latencyMs", "ownerId", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Workspace activity log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "actorName": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "actorName", "action", "target", "ownerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user profiles accessible only by their owner."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Workspaces isolated strictly to their ownerId."
+    },
+    "/workspaces/{workspaceId}/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/Collection" },
+      "description": "Workspace collections."
+    },
+    "/workspaces/{workspaceId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/Document" },
+      "description": "Uploaded document metadata."
+    },
+    "/workspaces/{workspaceId}/documents/{documentId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/DocumentPage" },
+      "description": "Extracted page contents for each document."
+    },
+    "/workspaces/{workspaceId}/documents/{documentId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/DocumentChunk" },
+      "description": "Embedded chunks used for hybrid semantic + lexical search."
+    },
+    "/workspaces/{workspaceId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Chat conversations belonging to the workspace."
+    },
+    "/workspaces/{workspaceId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside each conversation."
+    },
+    "/workspaces/{workspaceId}/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/ProcessingJob" },
+      "description": "Ingestion processing jobs."
+    },
+    "/workspaces/{workspaceId}/summaries/{summaryId}": {
+      "schema": { "$ref": "#/entities/Summary" },
+      "description": "Saved document summaries."
+    },
+    "/workspaces/{workspaceId}/comparisons/{comparisonId}": {
+      "schema": { "$ref": "#/entities/Comparison" },
+      "description": "Saved document comparisons."
+    },
+    "/workspaces/{workspaceId}/analytics_events/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Recorded live analytics events."
+    },
+    "/workspaces/{workspaceId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Recorded workspace activity entries."
+    }
+  }
+}

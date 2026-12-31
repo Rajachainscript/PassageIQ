@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="piqGrad" x1="8" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8B6BFF"/>
+      <stop offset="48%" stop-color="#6538E8"/>
+      <stop offset="100%" stop-color="#4938C8"/>
+    </linearGradient>
+    <linearGradient id="piqHighlight" x1="12" y1="8" x2="48" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C4B5FD"/>
+      <stop offset="100%" stop-color="#6538E8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#FAF9FF"/>
+  <!-- Stylized P ribbon incorporating document cutout -->
+  <path
+    d="M17 12h17c10.5 0 18 6.8 18 16.5S44.5 45 34 45h-6.5l-2 9.5H15L21 24.5h-4V12z"
+    fill="url(#piqGrad)"
+    transform="skewX(-4)"
+    transform-origin="32 32"
+  />
+  <path
+    d="M17 12h17c10.5 0 18 6.8 18 16.5S44.5 45 34 45h-6.5l-2 9.5H15L21 24.5h-4V12z"
+    fill="url(#piqHighlight)"
+    opacity="0.45"
+    transform="skewX(-4)"
+    transform-origin="32 32"
+  />
+  <!-- White folded-corner page inside the P counter -->
+  <path d="M27.5 19h8.2l5 5v11.5a1.5 1.5 0 0 1-1.5 1.5h-11.7a1.5 1.5 0 0 1-1.5-1.5V20.5a1.5 1.5 0 0 1 1.5-1.5z" fill="#FFFFFF"/>
+  <path d="M35.5 19v4a1.2 1.2 0 0 0 1.2 1.2h4L35.5 19z" fill="#D9D0FC"/>
+  <rect x="29.5" y="26" width="8.5" height="1.8" rx="0.9" fill="#6538E8"/>
+  <rect x="29.5" y="29.6" width="7" height="1.8" rx="0.9" fill="#8B6BFF"/>
+  <rect x="29.5" y="33.2" width="5" height="1.8" rx="0.9" fill="#A996F8"/>
+  <!-- Sparkle -->
+  <path d="M51 11l1.2 3.3L55.5 15.5l-3.3 1.2L51 20l-1.2-3.3L46.5 15.5l3.3-1.2L51 11z" fill="#6538E8"/>
+</svg>
